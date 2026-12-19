@@ -1,0 +1,94 @@
+ON YOUR BOXD MACHINE (free-wren) — the quick way
+================================================
+On your computer, in the folder where you saved "Coastal Customs site.zip":
+
+    boxd machine cp "Coastal Customs site.zip" free-wren:site.zip
+    boxd connect free-wren
+
+Now you're inside the machine. Run:
+
+    unzip -o site.zip && cd coastal-customs && bash setup.sh
+
+That's it — the site is live at https://free-wren.boxd.sh
+(Stripe is already set to send paid orders there.)
+It keeps running after restarts. To update later: copy the new zip over and run the same line again.
+Your accounts and orders live in coastal-customs/data/ — they're kept when you update.
+
+For the Discord buttons, do STEP 2 below and use this Interactions Endpoint URL:
+    https://free-wren.boxd.sh/api/discord/interactions
+After editing config.js, restart with:  sudo systemctl restart coastal   (or run: bash setup.sh)
+
+When coastalcustoms.uk is bought: point it at free-wren with boxd's custom domain setting,
+change SITE_URL in config.js, and tell Claude to switch the Stripe webhook to the new address.
+
+
+Coastal Customs — going live on coastalcustoms.uk
+==================================================
+Everything is inside this folder: website, accounts, order tracking, Stripe, Discord.
+Your secrets are already filled in inside config.js.
+
+What's in here
+  public/      the website
+  server.js    runs everything (needs Node 20 or newer)
+  lib/         accounts, orders, Stripe and Discord code
+  config.js    your secrets + settings (PRIVATE — never share it)
+  data/        created automatically: accounts and orders are saved here
+
+STEP 1 — Host it somewhere that runs Node and keeps files
+---------------------------------------------------------
+Accounts and orders are saved in the data/ folder, so the host must keep files between restarts:
+  • A VPS (Hetzner, DigitalOcean, Contabo…) — best option
+  • Railway with a Volume mounted at /app/data (or set DATA_DIR in config.js to the volume path)
+  • Your own PC that stays on
+  (Render's free plan and Vercel wipe files, so accounts would disappear — don't use them for this.)
+
+Upload this whole folder, then run:
+    npm start
+Point coastalcustoms.uk at it (your host shows the DNS records to add where you bought the domain).
+Use HTTPS (most hosts do this for you; on a VPS use Caddy or Cloudflare).
+
+Check: open https://coastalcustoms.uk/api/health → {"ok":true,...}
+
+STEP 2 — Discord bot for the Back / Go / Copy buttons (5 minutes)
+-----------------------------------------------------------------
+Discord only allows clickable buttons on messages sent by a bot.
+Until you do this, orders still post to your webhook, just without buttons.
+
+ 1. Go to https://discord.com/developers/applications → New Application → name it "Coastal Customs Orders".
+ 2. General Information → copy "Public Key" → paste into config.js as DISCORD_PUBLIC_KEY.
+ 3. Bot → Reset Token → copy it → paste into config.js as DISCORD_BOT_TOKEN.
+ 4. OAuth2 → URL Generator → tick "bot" → under permissions tick View Channels, Send Messages,
+    Embed Links → open the link at the bottom → add the bot to your server.
+ 5. In Discord: Settings → Advanced → turn on Developer Mode. Right-click your orders channel →
+    Copy Channel ID → paste into config.js as DISCORD_CHANNEL_ID.
+ 6. Restart the site (npm start again).
+ 7. Back in the Developer Portal → General Information → "Interactions Endpoint URL":
+        https://coastalcustoms.uk/api/discord/interactions
+    → Save. (Discord checks it right away, so the site must be live.)
+
+Who can press Back / Go: anyone with Administrator or Manage Messages in that channel.
+To pick exact people, put their Discord user IDs in STAFF_USER_IDS (comma-separated).
+
+STEP 3 — Test it
+----------------
+Stripe dashboard → Developers → Webhooks → the coastalcustoms.uk endpoint → "Send test event"
+→ checkout.session.completed. An order embed appears in your channel with Back / Go / Copy.
+
+How it works
+------------
+ 1. A customer creates an account (Sign in → Create account) and buys from the market.
+ 2. They pick Money (USD) → pay on Stripe, or Robux → open a ticket in your Discord.
+ 3. When the USD payment goes through (or right away for Robux), your channel gets one embed:
+    order ID, Discord user, item, amount, email, what they want + the buttons.
+ 4. Their Track page updates live (about every 6 seconds):
+      Order received → Working on it → Polishing up details → Done
+    Press Go to move forward, Back to go back a step.
+ 5. At Done, their tracker tells them to open a ticket with their order ID.
+
+Copy button: Discord doesn't let bots touch your clipboard, so Copy sends you a private message
+with just "discordname CC-XXXXXX". On mobile, long-press it → Copy Text.
+
+Customers without an account (or who bought straight from a Stripe link) can still track an order
+on the Track page with their order ID + Discord username.
+
+Keep config.js and the data/ folder private. Back up data/ now and then.
