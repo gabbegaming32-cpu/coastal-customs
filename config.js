@@ -26,6 +26,19 @@ export default {
   STAFF_ROLE_IDS: '',         // optional, comma-separated role IDs
   STAFF_USER_IDS: '',         // optional, comma-separated user IDs (e.g. Chilly's and Vanta's)
 
+  // ---- Owner panel (secret page: yoursite/#owner) ----
+  OWNER_EMAIL: '',
+  OWNER_PASSWORD: '',
+
+  // ---- Hidden edit mode (long-press the logo, or tap it 5 times) ----
+  // Owner PIN: edit everyone + add/remove team members. Member PINs: edit only their own profile & portfolio.
+  // People you add later get their own PIN shown once in the app (you can reset it there).
+  OWNER_PIN: '',
+  PINS: {
+    chilly: '',
+    vanta: '',
+  },
+
   // Where accounts and orders are saved (default: ./data). Must be a disk that persists.
   DATA_DIR: '',
 };
