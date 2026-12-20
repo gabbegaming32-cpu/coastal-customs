@@ -59,7 +59,8 @@
       async login(b) {
         const d = st(), l = (b.login || '').toLowerCase();
         const u = d.users.find(x => x.username.toLowerCase() === l || x.email === l);
-        if (!u || !b.password) throw new Error('Wrong username/email or password.');
+        if (!u) throw Object.assign(new Error(`No account called “${b.login}” on this device yet. Preview accounts only live in the browser you made them in.`), { noAccount: true });
+        if (!b.password) throw new Error('Enter your password.');
         d.session = u.username; write(d); return this.me();
       },
       async logout() { const d = st(); delete d.session; write(d); return {}; },
@@ -167,16 +168,25 @@
       try {
         const r = await (mode === 'up' ? API.signup(body) : API.login(body));
         me = r.user; drawAcct(); $('#a-pass').value = '';
+        try { localStorage.setItem('cc-known', '1'); } catch {}
         $('#af').hidden = true; $('#a-ok').hidden = false; $('#seg').hidden = true;
         $('#a-okh').textContent = mode === 'up' ? `Welcome, ${me.username}!` : `Welcome back, ${me.username}!`;
         $('#pass-nm').textContent = me.username; $('#pass-dc').textContent = me.discord;
         const next = afterAuth; afterAuth = null;
         $('#a-okp').textContent = next ? 'Taking you back to checkout…' : 'Taking you to your orders…';
         setTimeout(() => { if (next) { location.hash = 'market'; setTimeout(next, 650); } else location.hash = 'track'; }, 1300);
-      } catch (x) { err.textContent = x.message; shake(); }
+      } catch (x) {
+        err.textContent = x.message; shake();
+        if (mode === 'in' && (x.noAccount || /Wrong username/.test(x.message))) {
+          const typed = body.login;
+          err.innerHTML = `${esc(x.message)}<br><button type="button" class="swup" style="margin-top:8px;background:none;border:0;color:var(--cyan);font-weight:700;cursor:pointer;padding:8px 0;font-size:15px">New here? Create an account →</button>`;
+          err.querySelector('.swup').onclick = () => { setMode('up'); if (typed.includes('@')) $('#a-email').value = typed; else $('#a-user').value = typed; $('#a-user').dispatchEvent(new Event('input')); (typed.includes('@') ? $('#a-user') : $('#a-email')).focus(); };
+        }
+      }
       finally { go.disabled = false; go.innerHTML = old; }
     };
-    setMode('in');
+    let known = false; try { known = !!localStorage.getItem('cc-known'); } catch {}
+    setMode(known ? 'in' : 'up');
   }
   const shake = () => { const c = $('#ac'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); };
   function showAccount() {
@@ -298,7 +308,7 @@
   window.CC = {
     get user() { return me; },
     get live() { return LIVE; },
-    needAuth(resume) { afterAuth = resume; location.hash = 'account'; setTimeout(() => setMode('in'), 0); toast('Sign in to place your order'); },
+    needAuth(resume) { afterAuth = resume; location.hash = 'account'; toast('Sign in or create an account to order'); },
     async place({ item, pay, want, discord }) {
       const r = await API.create({ item, pay, want, discord });
       orders = []; sel = r.order.id; return r.order;
@@ -318,7 +328,7 @@
   (async () => {
     try { const r = await fetch('/api/health', { cache: 'no-store' }); LIVE = r.ok && (await r.json()).app === 'coastal-customs'; } catch { LIVE = false; }
     try { me = (await API.me()).user || null; } catch { me = null; }
-    bindAuth(); drawAcct();
+    bindAuth(); drawAcct(); window.CC.ready = true;
     const v = location.hash.slice(1);
     if (v === 'account') showAccount();
     if (v === 'track') { drawTrack(true); refresh(true); startPoll(); }
