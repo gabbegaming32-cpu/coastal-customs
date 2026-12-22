@@ -13,13 +13,16 @@ import { load } from './lib/db.js';
 import { signup, login, createSession, endSession, userFromToken, readCookie, sessionCookie, publicUser, limited } from './lib/auth.js';
 import { createOrder, handleStripe } from './lib/orders.js';
 import { handleInteraction, editOrder } from './lib/discord.js';
-import { ownerLogin, isOwner, ownerLogout, ownerCookie, listPortfolio, addPortfolio, deletePortfolio, editPortfolio, itemOwner, moveOrder, uploadsDir } from './lib/owner.js';
+import { ownerLogin, isOwner, ownerLogout, ownerCookie, listPortfolio, addPortfolio, deletePortfolio, editPortfolio, itemOwner, allWork, moveOrder, uploadsDir } from './lib/owner.js';
 import { teamList, publicMember, getMember, unlock, startEdit, editSession, endEdit, editCookie, canEdit, updateMember, setPhoto, addMember, removeMember, resetPin, moveMember } from './lib/team.js';
 import { publicOrder } from './lib/shop.js';
+import { publicSale, now } from './lib/sale.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const PORT = Number(process.env.PORT) || 3000;
 const TYPES = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.gif': 'image/gif', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
+
+const BOOT = Math.random().toString(36).slice(2, 10);   // which running copy answered (upload check uses it)
 
 const readBody = req => new Promise((ok, fail) => {
   const chunks = []; let size = 0;
@@ -95,7 +98,9 @@ async function api(req, res, url) {
     const o = db.orders.find(x => x.id === id && String(x.discord || '').toLowerCase() === dc);
     return o ? send(res, 200, { order: publicOrder(o) }) : send(res, 404, { error: 'No order found with that ID and Discord username.' });
   }
+  if (p === '/api/sale' && m === 'GET') return send(res, 200, publicSale());
   // ---- portfolios (public) ----
+  if (p === '/api/work' && m === 'GET') return send(res, 200, { items: await allWork(), boot: BOOT });
   if (p === '/api/team' && m === 'GET') return send(res, 200, { team: (await teamList()).map(publicMember) });
   const pm = p.match(/^\/api\/portfolio\/([a-z0-9-]{1,24})$/);
   if (pm && m === 'GET') {
@@ -223,8 +228,8 @@ http.createServer(async (req, res) => {
     if (!data && !path.extname(file)) { file = path.join(root, 'index.html'); data = await readFile(file).catch(() => null); } // /track → the site
     if (!data) { res.writeHead(404, { 'Content-Type': 'text/plain', ...SECURITY }); return res.end('Not found'); }
     const ext = path.extname(file).toLowerCase();
-    if (ext === '.html') data = Buffer.from(data.toString('utf8').replaceAll('%SITE_URL%', env('SITE_URL') || `https://${req.headers.host}`));
-    const headers = { 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' || ext === '.js' ? 'no-cache' : 'public, max-age=86400', ...SECURITY };
+    if (ext === '.html') data = Buffer.from(data.toString('utf8').replaceAll('%SITE_URL%/banner.jpg', now() < publicSale().end ? '%SITE_URL%/xmas/banner-wide.jpg' : '%SITE_URL%/banner.jpg').replaceAll('%SITE_URL%', env('SITE_URL') || `https://${req.headers.host}`));
+    const headers = { 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' || ext === '.js' || ext === '.css' ? 'no-cache' : 'public, max-age=86400', ...SECURITY };
     if (/\.(html|js|css|svg|json)$/.test(ext) && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) { data = zlib.gzipSync(data); headers['Content-Encoding'] = 'gzip'; headers.Vary = 'Accept-Encoding'; }
     res.writeHead(200, headers);
     res.end(req.method === 'HEAD' ? undefined : data);
