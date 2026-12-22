@@ -31,7 +31,7 @@
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => document.addEventListener(t, () => { clearTimeout(pressT); pressT = null; }, true));
   document.addEventListener('click', e => {
     if (!isTrigger(e.target)) return;
-    const now = Date.now(); taps = taps.filter(t => now - t < 2500); taps.push(now);
+    const now = Date.now(); taps = taps.filter(t => now - t < 3500); taps.push(now);
     if (taps.length >= 5) { taps = []; e.preventDefault(); openPin(); }
   }, true);
   document.addEventListener('contextmenu', e => { if (isTrigger(e.target)) e.preventDefault(); });
@@ -301,7 +301,7 @@
         let b = {}; try { b = JSON.parse(x.responseText); } catch {}
         if (x.status === 200) {
           if ($('#aw-ft').checked) await api(`/api/edit/portfolio/${b.item.id}`, { method: 'PATCH', body: JSON.stringify({ featured: true }) }).catch(() => {});
-          closeDrawer(); toast('Added to the portfolio'); await T().showMember(slug, true);
+          closeDrawer(); window.CCWork ? CCWork.posted(b.item.id) : toast('Added to the portfolio'); await T().showMember(slug, true);
           const el = $(`.wkw[data-id="${b.item.id}"]`); el?.classList.add('fresh'); el?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
         } else { if (x.status === 401) return relock(); err.textContent = b.error || 'Upload failed — try again.'; go.disabled = false; $('#aw-pr').hidden = true; }
       };

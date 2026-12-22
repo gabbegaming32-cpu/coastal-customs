@@ -2,7 +2,7 @@
 // Talks to server.js. When there's no server (the claude.ai preview), it switches to
 // a clearly-labelled preview mode that keeps everything in this browser only.
 (() => {
-  const DISC = 'https://discord.gg/ocean-wave-studio-tm-1339841219450241074';
+  const DISC = 'https://discord.gg/coastal26';
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ic = n => `<svg class="ic"><use href="#i-${n}"/></svg>`;
@@ -43,7 +43,7 @@
     const st = () => { const d = read(); d.users ||= []; d.orders ||= []; return d; };
     const id = () => { const al = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint32Array(6)); return 'CC-' + [...r].map(x => al[x % al.length]).join(''); };
     const pub = u => u && { username: u.username, email: u.email, discord: u.discord };
-    const view = o => ({ ...o, statusLabel: STATUS[o.status].label, checkoutUrl: o.status === 'pending' ? `${ITEMS[o.item].link}?client_reference_id=${o.id}` : undefined });
+    const view = o => ({ ...o, price: o.status === 'pending' && window.CCSale ? CCSale.price(ITEMS[o.item].price) : o.price, statusLabel: STATUS[o.status].label, checkoutUrl: o.status === 'pending' && !window.CCSale?.on ? `${ITEMS[o.item].link}?client_reference_id=${o.id}` : undefined });
     return {
       async me() { const d = st(); return { user: pub(d.users.find(u => u.username === d.session)) }; },
       async signup(b) {
@@ -69,7 +69,7 @@
         const d = st(), u = d.users.find(x => x.username === d.session);
         if (!u) throw new Error('Sign in first.');
         const now = Date.now(), status = b.pay === 'robux' ? 'robux' : 'pending', it = ITEMS[b.item];
-        const o = { id: id(), owner: u.username, item: b.item, itemName: it.name, price: it.price, pay: b.pay, discord: b.discord || u.discord, want: b.want, status, createdAt: now, history: [{ status, at: now }] };
+        const o = { id: id(), owner: u.username, item: b.item, itemName: it.name, price: window.CCSale ? CCSale.price(it.price) : it.price, pay: b.pay, discord: b.discord || u.discord, want: b.want, status, createdAt: now, history: [{ status, at: now }] };
         d.orders.push(o); write(d); return { order: view(o) };
       },
       async track(oid, dc) {
@@ -201,7 +201,8 @@
   // ---------------------------------------------------------------- tracking
   let orders = [], sel = null, poll = null, guest = null;
   const ago = t => { const s = Math.max(1, Math.round((Date.now() - t) / 1000)); if (s < 60) return 'just now'; const m = Math.round(s / 60); if (m < 60) return m + 'm ago'; const h = Math.round(m / 60); if (h < 24) return h + 'h ago'; return new Date(t).toLocaleDateString(); };
-  const iconFor = o => `svc/${ITEMS[o.item]?.icon || 'model'}.webp`;
+  const PIC = { 'beachside-hq': 'build', 'tide-admin': 'code', 'harbor-district': 'harbor' }, POP = { 'wave-patrol-livery': 'pack', 'logo-kit': 'kit' };
+  const iconFor = o => POP[o.item] && window.CCPop ? CCPop(POP[o.item]) : PIC[o.item] && window.CCArt ? 'data:image/svg+xml,' + encodeURIComponent(CCArt(PIC[o.item])) : `svc/${ITEMS[o.item]?.icon || 'model'}.webp`;
   const pillFor = o => { const s = STATUS[o.status] || STATUS.pending; return `<span class="spill" style="--pc:${s.c[0]};--pt:${s.c[1]}">${esc(s.label)}</span>`; };
 
   function detail(o) {
@@ -220,7 +221,7 @@
       <div class="hd"><div class="ico"><img src="${iconFor(o)}" alt=""></div>
         <div><small style="color:var(--mute)">${esc(new Date(o.createdAt).toLocaleString())}</small><h2>${esc(o.itemName)}</h2>
         <span class="idc">${esc(o.id)}<button type="button" data-copy="${esc(o.id)}" aria-label="Copy order ID">${ic('copy')}</button></span></div>
-        <span class="paybadge"><img src="svc/${o.pay === 'robux' ? 'robux' : 'card'}.webp" alt="">${o.pay === 'robux' ? 'Robux' : esc(o.price) + ' USD'}</span></div>
+        <span class="paybadge"><img src="svc/${o.pay === 'robux' ? 'robux' : 'card'}.webp" alt="">${o.pay === 'robux' ? 'Robux' + (o.sale ? ` · ${o.sale}% off` : '') : esc(o.price) + ' USD'}</span></div>
       <div class="bd">
         <div class="bigst"><div class="sring"><svg viewBox="0 0 132 132"><circle class="tr" cx="66" cy="66" r="56"/><circle class="pg" cx="66" cy="66" r="56" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - ringPct)}"/></svg><b>${idx < 0 ? '0' : idx + 1}/${steps.length}</b></div>
           <div><div class="stl ${o.status === 'done' ? '' : 'grad'}" style="${o.status === 'done' ? 'color:#86efac' : ''}">${esc(s.label)}</div><p class="std">${esc(s.desc)}</p></div></div>
@@ -242,7 +243,7 @@
     const box = $('#tk'); if (!box) return;
     $('#tk-live').hidden = !(me || guest);
     if (!me && !guest) {
-      box.innerHTML = `<div class="card emp"><img src="svc/model.webp" alt=""><h2 style="font-size:32px">See where your order is.</h2>
+      box.innerHTML = `<div class="card emp"><img class="cutc" src="${CCPop('suvcut')}" alt=""><h2 style="font-size:32px">See where your order is.</h2>
         <p class="lead">Sign in to see all your orders live, or look one up with your order ID.</p>
         <div class="cta" style="justify-content:center"><a class="btn b" href="#account">${ic('user')}Sign in</a><a class="btn" href="#account" data-signup>Create account</a></div>
         <form class="gt" id="gt" style="width:min(100%,640px)"><input id="gt-id" placeholder="Order ID (CC-XXXXXX)" aria-label="Order ID" autocomplete="off" maxlength="9"><input id="gt-dc" placeholder="Discord username" aria-label="Discord username" autocomplete="off" maxlength="40"><button class="btn w" type="submit">${ic('search')}Track</button></form>
@@ -258,7 +259,7 @@
       return;
     }
     if (!orders.length) {
-      box.innerHTML = `<div class="card emp"><img src="svc/anim.webp" alt=""><h2 style="font-size:32px">No orders yet.</h2><p class="lead">When you buy something, it shows up here and updates live.</p><a class="btn b" href="#market">${ic('bag')}Browse the market</a></div>`;
+      box.innerHTML = `<div class="card emp"><img class="cutc" src="${CCPop('suvcut')}" alt=""><h2 style="font-size:32px">No orders yet.</h2><p class="lead">When you buy something, it shows up here and updates live.</p><a class="btn b" href="#market">${ic('bag')}Browse the market</a></div>`;
       return;
     }
     if (!orders.some(o => o.id === sel)) sel = orders[0].id;

@@ -37,19 +37,19 @@
     const box = $('#tm'); if (!box) return;
     const own = isOwnerEdit(), list = team();
     box.innerHTML = list.map((m, i) => `<div class="tcw">
-      <a class="card mem rv in" href="#team-${esc(m.slug)}" aria-label="${esc(m.n)}'s portfolio" data-tilt>
+      <a class="card mem rv in" href="#team-${esc(m.slug)}" data-slug="${esc(m.slug)}" aria-label="${esc(m.n)}'s portfolio" data-tilt>
         <div class="ph"><img src="${esc(m.img)}" alt="${esc(m.n)}"><span class="rk">${ic('shield')}${esc(m.r)}</span>${canEdit(m.slug) ? `<span class="edb">${ic('pencil')}You can edit</span>` : ''}</div>
         <div class="bd"><div class="nm"><span class="av"><img src="${esc(m.img)}" alt=""></span><div><h3>${esc(m.n)}</h3><div class="role">${esc(m.role)}</div></div></div>
-        <div class="sk">${m.sk.map(x => `<span>${esc(x)}</span>`).join('')}</div><span class="vp">View portfolio<svg><use href="#i-arrow"/></svg></span></div><span class="glare"></span></a>
+        <div class="sk">${m.sk.map(x => `<span>${esc(x)}</span>`).join('')}</div><div class="mwk" hidden></div><span class="vp">View portfolio<svg><use href="#i-arrow"/></svg></span></div><span class="glare"></span></a>
       ${own ? `<div class="tctl"><button class="ebtn" type="button" data-mvm="up" data-s="${esc(m.slug)}" ${i === 0 ? 'disabled' : ''} aria-label="Move ${esc(m.n)} left">${ic('up')}</button><button class="ebtn" type="button" data-mvm="down" data-s="${esc(m.slug)}" ${i === list.length - 1 ? 'disabled' : ''} aria-label="Move ${esc(m.n)} right">${ic('down')}</button><button class="ebtn" type="button" data-rpin="${esc(m.slug)}">${ic('key')}New PIN</button><button class="ebtn red" type="button" data-rmm="${esc(m.slug)}">${ic('trash')}Remove</button></div>` : ''}
     </div>`).join('')
       + (own ? `<button type="button" class="card addm rv in" id="add-member"><i>+</i><b>Add a team member</b><small>They get their own PIN to edit their profile</small></button>` : '')
-      + `<div class="card hire rv in"><div><h3 style="font-size:26px">Want to work with us?</h3><p style="color:var(--mute)">Open a ticket in the Discord and tell us what you make.</p></div><a class="btn w" href="https://discord.gg/ocean-wave-studio-tm-1339841219450241074" target="_blank" rel="noopener"><svg><use href="#i-disc"/></svg>Open a ticket</a></div>`;
-    window.ccBindTilt?.();
+      + `<div class="card hire rv in"><div><h3 style="font-size:26px">Want to work with us?</h3><p style="color:var(--mute)">Open a ticket in the Discord and tell us what you make.</p></div><a class="btn w" href="https://discord.gg/coastal26" target="_blank" rel="noopener"><svg><use href="#i-disc"/></svg>Open a ticket</a></div>`;
+    window.ccBindTilt?.(); window.CCWork?.drawTeam();
   }
 
   // ================================================================ public portfolio page
-  let pfItems = [], pfFilter = 'All', pfSlug = null;
+  let pfItems = [], pfFilter = 'All', pfSlug = null, pfErr = false;
   async function showMember(slug, keep) {
     await teamReady;
     const m = member(slug), box = $('#pf');
@@ -58,7 +58,8 @@
     pfSlug = slug;
     document.title = `${m.n} · Portfolio · Coastal Customs`;
     if (!keep) box.innerHTML = head(m, null) + `<div class="pfb wrap"><div class="pemp"><span class="spin" style="border-top-color:var(--cyan);width:34px;height:34px"></span></div></div>`;
-    try { pfItems = await getItems(slug); } catch { pfItems = []; }
+    if (keep) window.CCWork?.load();
+    try { pfItems = await getItems(slug); pfErr = false; } catch { if (!keep) pfItems = []; pfErr = !pfItems.length; }
     if (pfSlug !== slug) return;
     box.innerHTML = head(m, pfItems) + `<div class="pfb wrap"><div class="pff" id="pff" role="group" aria-label="Filter work"></div><div id="pgrid"></div></div>`;
     drawGrid();
@@ -86,8 +87,8 @@
     $('#pff').innerHTML = pfItems.length ? filters.map(f => `<button type="button" class="${f === pfFilter ? 'on' : ''}" aria-pressed="${f === pfFilter}" data-pf="${esc(f)}">${esc(f)}</button>`).join('') : '';
     const list = shown();
     const add = ed ? `<button type="button" class="wk addw" data-addw="${esc(pfSlug)}"><i>+</i><b>Add work</b><small>Picture or video</small></button>` : '';
-    $('#pgrid').innerHTML = !pfItems.length && !ed
-      ? `<div class="card pemp"><img src="svc/anim.webp" alt=""><h2 style="font-size:30px">Work coming soon.</h2><p class="lead">${esc(member(pfSlug).n)}'s projects will show up here.</p><a class="btn b" href="#request">${ic('send')}Request a custom</a></div>`
+    $('#pgrid').innerHTML = pfErr ? `<div class="card pemp"><h2 style="font-size:28px">Couldn't load this portfolio.</h2><p class="lead">Check your connection and try again.</p><button class="btn b" type="button" data-pfr>Try again</button></div>` : !pfItems.length && !ed
+      ? `<div class="card pemp"><img class="cutc" src="${CCPop('suvcut')}" alt=""><h2 style="font-size:30px">Work coming soon.</h2><p class="lead">${esc(member(pfSlug).n)}'s projects will show up here.</p><a class="btn b" href="#request">${ic('send')}Request a custom</a></div>`
       : `<div class="pgrid">${add}${list.map((i, k) => card(i, k, ed)).join('')}</div>`;
   }
   const shown = () => pfItems.filter(i => pfFilter === 'All' || (pfFilter === 'Videos' && i.kind === 'video') || (pfFilter === 'Images' && i.kind === 'image') || i.tag === pfFilter);
@@ -99,6 +100,7 @@
 
   document.addEventListener('click', e => {
     const f = e.target.closest('[data-pf]'); if (f) { pfFilter = f.dataset.pf; drawGrid(); return; }
+    if (e.target.closest('[data-pfr]')) return showMember(pfSlug);
     const w = e.target.closest('[data-wk]'); if (w) openLb(+w.dataset.wk);
   });
   // play video previews on hover (desktop)
@@ -106,27 +108,28 @@
   document.addEventListener('pointerout', e => { const w = e.target.closest('.wk'); if (w && !w.contains(e.relatedTarget)) { const v = w.querySelector('video'); if (v) v.pause(); } });
 
   // ---------------- lightbox
-  let lbIdx = 0, lbLast = null;
+  let lbIdx = 0, lbLast = null, lbFrom = null;       // lbFrom: the list being browsed (null = this portfolio)
+  const lbList = () => lbFrom || shown();
   const lb = document.createElement('div'); lb.id = 'lb'; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', 'Viewer');
   document.body.append(lb);
-  function openLb(k) { lbLast = document.activeElement; lbIdx = k; lb.classList.add('on'); document.body.style.overflow = 'hidden'; drawLb(); $('#lb .x')?.focus(); }
+  function openLb(k, from) { lbFrom = from || null; lbLast = document.activeElement; lbIdx = k; lb.classList.add('on'); document.body.style.overflow = 'hidden'; drawLb(); $('#lb .x')?.focus(); }
   function closeLb() { lb.classList.remove('on'); lb.innerHTML = ''; document.body.style.overflow = ''; lbLast?.focus?.(); }
   function drawLb() {
-    const list = shown(), i = list[lbIdx]; if (!i) return closeLb();
+    const list = lbList(), i = list[lbIdx]; if (!i) return closeLb();
     lb.innerHTML = `<div class="lbt"><div><b>${esc(i.title)}</b><small> · ${esc(i.tag || (i.kind === 'video' ? 'Video' : 'Image'))} · ${dateOf(i.createdAt)}</small></div><button class="lbb x" type="button" aria-label="Close">${ic('x')}</button></div>
       <div class="lbm">${i.kind === 'video' ? `<video src="${esc(i.url)}" controls autoplay playsinline></video>` : `<img src="${esc(i.url)}" alt="${esc(i.title)}">`}
       ${list.length > 1 ? `<button class="lbb pv" type="button" aria-label="Previous">${ic('arrow')}</button><button class="lbb nx" type="button" aria-label="Next">${ic('arrow')}</button>` : ''}</div>
-      <div class="lbd">${esc(i.desc || '')}<div style="margin-top:6px;font-size:13px">${lbIdx + 1} / ${list.length}</div></div>`;
+      <div class="lbd">${esc(i.desc || '')}${i.by ? `<div><a class="lby" href="#team-${esc(i.by.slug)}">By ${esc(i.by.n)}</a></div>` : ''}<div style="margin-top:6px;font-size:13px">${lbIdx + 1} / ${list.length}</div></div>`;
   }
-  const step = d => { const n = shown().length; lbIdx = (lbIdx + d + n) % n; drawLb(); };
+  const step = d => { const n = lbList().length; lbIdx = (lbIdx + d + n) % n; drawLb(); };
   lb.addEventListener('click', e => {
-    if (e.target.closest('.x') || e.target === lb || e.target.classList.contains('lbm')) closeLb();
+    if (e.target.closest('.x') || e.target.closest('.lby') || e.target === lb || e.target.classList.contains('lbm')) closeLb();
     else if (e.target.closest('.pv')) step(-1); else if (e.target.closest('.nx')) step(1);
   });
   addEventListener('keydown', e => { if (!lb.classList.contains('on')) return; if (e.key === 'Escape') closeLb(); if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); });
   let sx = null; // swipe on phones
   lb.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
-  lb.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 60 && shown().length > 1) step(dx < 0 ? 1 : -1); sx = null; });
+  lb.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 60 && lbList().length > 1) step(dx < 0 ? 1 : -1); sx = null; });
 
   // ================================================================ owner panel
   let owner = false, oState = { tab: 'team', slug: null, page: 'list', newId: null }, file = null, fileUrl = null;
@@ -251,7 +254,7 @@
       x.upload.onprogress = ev => { if (ev.lengthComputable) { const p = Math.round(ev.loaded / ev.total * 100); $('#up-bar').style.width = p + '%'; $('#up-pct').textContent = p < 100 ? `Uploading… ${p}%` : 'Saving…'; } };
       x.onload = () => {
         let b = {}; try { b = JSON.parse(x.responseText); } catch {}
-        if (x.status === 200) { toast('Added to the portfolio'); oState.newId = b.item?.id; oState.page = 'list'; file = null; drawManage(); }
+        if (x.status === 200) { window.CCWork?.posted(b.item?.id); oState.newId = b.item?.id; oState.page = 'list'; file = null; drawManage(); }
         else { if (x.status === 401) { owner = false; drawOwnerChip(); return ownerLogin(); } err.textContent = b.error || 'Upload failed — try again.'; go.disabled = false; $('#up-pr').hidden = true; }
       };
       x.onerror = () => { err.textContent = 'Upload failed — check your connection and try again.'; go.disabled = false; $('#up-pr').hidden = true; };
@@ -266,7 +269,7 @@
     body.innerHTML = '<div class="olist"><div class="orow"><span class="spin" style="border-top-color:var(--cyan)"></span></div></div>';
     let orders = [];
     try { orders = (await api('/api/owner/orders')).orders; } catch (x) { if (x.status === 401) { owner = false; drawOwnerChip(); return ownerLogin(); } }
-    body.innerHTML = !orders.length ? `<div class="card pemp"><img src="svc/model.webp" alt=""><h2 style="font-size:28px">No orders yet.</h2><p class="lead">Paid and Robux orders show up here.</p></div>`
+    body.innerHTML = !orders.length ? `<div class="card pemp"><img class="cutc" src="${CCPop('suvcut')}" alt=""><h2 style="font-size:28px">No orders yet.</h2><p class="lead">Paid and Robux orders show up here.</p></div>`
       : `<div class="olist">${orders.map(o => { const i = FLOW.indexOf(o.status), min = o.pay === 'robux' ? 0 : 1; return `<div class="orow">
         <div><span class="mono">${esc(o.id)}</span><b>${esc(o.itemName)}</b><small>${esc(o.discord)} · ${o.pay === 'robux' ? 'Robux' : esc(o.amount || o.price)} · ${dateOf(o.createdAt)}</small></div>
         <div><span class="spill" style="--pc:rgba(62,230,255,.14);--pt:var(--hot)">${esc(STAT[o.status] || o.status)}</span></div>
@@ -287,7 +290,7 @@
     }
     const no = e.target.closest('[data-no]'); if (no) { no.closest('.cf').remove(); return; }
     const yes = e.target.closest('[data-yes]');
-    if (yes) { yes.disabled = true; try { await api(`/api/owner/portfolio/${yes.dataset.yes}`, { method: 'DELETE' }); toast('Deleted'); drawManage(); } catch (x) { toast(x.message); yes.disabled = false; } return; }
+    if (yes) { yes.disabled = true; try { await api(`/api/owner/portfolio/${yes.dataset.yes}`, { method: 'DELETE' }); toast('Deleted'); window.CCWork?.load(); drawManage(); } catch (x) { toast(x.message); yes.disabled = false; } return; }
     const mv = e.target.closest('[data-mvo]');
     if (mv) { mv.disabled = true; try { await api(`/api/owner/orders/${mv.dataset.id}/${mv.dataset.mvo}`, { method: 'POST', body: '{}' }); drawOrders(); } catch (x) { toast(x.message); mv.disabled = false; } return; }
     const cp = e.target.closest('[data-cpy]'); if (cp && window.CC) CC.copy(cp.dataset.cpy, 'Copied Discord user + order ID');
@@ -301,7 +304,7 @@
     if (e.detail === 'owner') { if (live()) checkOwner().then(drawOwner); else ownerLogin(); }
   });
   window.CCTeam = {
-    showMember, drawTeamGrid, loadTeam, member, getItems, api,
+    showMember, drawTeamGrid, loadTeam, member, getItems, api, openLb,
     get slug() { return pfSlug; }, get items() { return pfItems; }, ready: () => teamReady,
     refresh() { drawTeamGrid(); if (location.hash.startsWith('#team-') && pfSlug) showMember(pfSlug, true); },
   };
